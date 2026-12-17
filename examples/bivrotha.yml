@@ -9,7 +9,9 @@ on:
 permissions:
   contents: read
   pull-requests: write # the plan comment
-concurrency: { group: bivrotha-${{ github.ref }}, cancel-in-progress: false }
+concurrency:
+  group: bivrotha-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   config:
     runs-on: ubuntu-latest
