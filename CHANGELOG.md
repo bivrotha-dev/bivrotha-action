@@ -5,4 +5,5 @@ All notable changes to this SDK. Format: [Keep a Changelog](https://keepachangel
 ## [Unreleased]
 
 ### Added
+
 - Plans config on pull requests (one sticky PR comment) and applies it on merge.

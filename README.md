@@ -28,22 +28,22 @@ With `mode: auto` (the default) the action plans on `pull_request` and applies o
 
 ## Inputs
 
-| input | default | meaning |
-|---|---|---|
-| `config` | `bivrotha.yaml` | config file |
-| `env` | | environment overlay (`environments.<env>` and `<config>.<env>.yaml`) |
-| `mode` | `auto` | `plan`, `apply` or `auto` |
-| `api-url` | `https://app.bivrotha.com` | |
-| `org` | required | organization id |
-| `token` | required | API token of a service user, from a secret |
-| `vars` | | one `name=value` per line, passed as `--var` |
-| `prune` | `false` | delete resources of managed kinds that the file no longer lists |
-| `on-drift` | `overwrite` | `overwrite`, `adopt` or `fail` when the dashboard changed a managed resource |
-| `fail-on-drift-in-plan` | `false` | fail the PR check on drift |
-| `confirm-env` | | `prod` to allow writes to prod properties |
-| `comment` | `true` | sticky PR comment with the plan |
-| `cli-version` | `latest` | `@bivrotha/cli` version |
-| `working-directory` | `.` | |
+| input                   | default                    | meaning                                                                      |
+| ----------------------- | -------------------------- | ---------------------------------------------------------------------------- |
+| `config`                | `bivrotha.yaml`            | config file                                                                  |
+| `env`                   |                            | environment overlay (`environments.<env>` and `<config>.<env>.yaml`)         |
+| `mode`                  | `auto`                     | `plan`, `apply` or `auto`                                                    |
+| `api-url`               | `https://app.bivrotha.com` |                                                                              |
+| `org`                   | required                   | organization id                                                              |
+| `token`                 | required                   | API token of a service user, from a secret                                   |
+| `vars`                  |                            | one `name=value` per line, passed as `--var`                                 |
+| `prune`                 | `false`                    | delete resources of managed kinds that the file no longer lists              |
+| `on-drift`              | `overwrite`                | `overwrite`, `adopt` or `fail` when the dashboard changed a managed resource |
+| `fail-on-drift-in-plan` | `false`                    | fail the PR check on drift                                                   |
+| `confirm-env`           |                            | `prod` to allow writes to prod properties                                    |
+| `comment`               | `true`                     | sticky PR comment with the plan                                              |
+| `cli-version`           | `latest`                   | `@bivrotha/cli` version                                                      |
+| `working-directory`     | `.`                        |                                                                              |
 
 Outputs: `has-changes`, `plan-markdown` (path), `applied`.
 
