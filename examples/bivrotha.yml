@@ -1,0 +1,29 @@
+# .github/workflows/bivrotha.yml: plan on every pull request (sticky comment), apply on merge to main.
+name: bivrotha
+on:
+  pull_request:
+    paths: ["bivrotha*.yaml", ".github/workflows/bivrotha.yml"]
+  push:
+    branches: [main]
+    paths: ["bivrotha*.yaml"]
+permissions:
+  contents: read
+  pull-requests: write # the plan comment
+concurrency: { group: bivrotha-${{ github.ref }}, cancel-in-progress: false }
+jobs:
+  config:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: { env: [staging, prod] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: bivrotha-dev/bivrotha-action@v1
+        with:
+          config: bivrotha.yaml
+          env: ${{ matrix.env }}
+          org: ${{ vars.BIVROTHA_ORG }}
+          token: ${{ secrets.BIVROTHA_API_TOKEN }}
+          confirm-env: ${{ matrix.env == 'prod' && 'prod' || '' }}
+        env:
+          # Referenced from the config as ${env:STRIPE_WEBHOOK_SECRET}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
