@@ -35,7 +35,10 @@ With `mode: auto` (the default) the action plans on `pull_request` and applies o
 | `mode`                  | `auto`                     | `plan`, `apply`, `auto` or `schema-check`                                                    |
 | `api-url`               | `https://app.bivrotha.com` |                                                                                              |
 | `org`                   | required except schema-check | organization id                                                                            |
-| `token`                 | required except schema-check | API token of a service user, from a secret                                                 |
+| `token`                 | required except schema-check and `oidc` | API token of a service user, from a secret                                      |
+| `oidc`                  | `false`                    | sign in with the job's identity token instead of `token` (needs `id-token: write`; see [CI guide](../../docs/guides/ci.md)) |
+| `audience`              | `bivrotha`                 | `oidc`: the audience the identity token is requested for                                     |
+| `annotations`           | `true`                     | print the plan and schema problems as annotations on the pull request (`--format github`)    |
 | `schemas`               | `schemas`                  | `schema-check`: directory of `*.schema.json` files in the pull request                       |
 | `base`                  |                            | `schema-check`: directory with the base branch's schemas (required)                          |
 | `vars`                  |                            | one `name=value` per line, passed as `--var`                                                 |

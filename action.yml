@@ -20,8 +20,17 @@ inputs:
     description: Organization id (uuid). Required for plan, apply and auto.
     default: ""
   token:
-    description: API token (a personal access token of a service user). Pass a secret, e.g. secrets.BIVROTHA_TOKEN. Required for plan, apply and auto.
+    description: API token (a personal access token of a service user). Pass a secret, e.g. secrets.BIVROTHA_TOKEN. Required for plan, apply and auto unless oidc is true.
     default: ""
+  oidc:
+    description: "Sign in with this workflow's OpenID identity token instead of a stored token: no secret to keep or rotate. The job needs `permissions: id-token: write`, and the organization must trust the workflow for a service account (`bivrotha service-accounts federations create`). Then token is not required."
+    default: "false"
+  audience:
+    description: "oidc: the audience the identity token is requested for (the federation's audience)."
+    default: bivrotha
+  annotations:
+    description: "Print the plan, and schema problems, as annotations on the file lines of the pull request (`--format github`)."
+    default: "true"
   schemas:
     description: "mode schema-check: directory of *.schema.json files in the PR."
     default: schemas
@@ -84,6 +93,7 @@ runs:
       env:
         IN_ORG: ${{ inputs.org }}
         IN_TOKEN: ${{ inputs.token }}
+        IN_OIDC: ${{ inputs.oidc }}
         IN_ENV: ${{ inputs.env }}
         IN_VARS: ${{ inputs.vars }}
         IN_PRUNE: ${{ inputs.prune }}
@@ -92,8 +102,8 @@ runs:
         IN_ADOPT_WRITE: ${{ inputs.adopt-write }}
       run: |
         set -euo pipefail
-        if [ -z "$IN_ORG" ] || [ -z "$IN_TOKEN" ]; then
-          echo "::error::the org and token inputs are required unless mode is schema-check"
+        if [ -z "$IN_ORG" ] || { [ -z "$IN_TOKEN" ] && [ "$IN_OIDC" != "true" ]; }; then
+          echo "::error::the org input and a token (or oidc: true) are required unless mode is schema-check"
           exit 1
         fi
         args=()
@@ -114,14 +124,18 @@ runs:
       env:
         BIVROTHA_API_URL: ${{ inputs.api-url }}
         BIVROTHA_TOKEN: ${{ inputs.token }}
+        BIVROTHA_OIDC: ${{ inputs.oidc == 'true' && '1' || '' }}
+        BIVROTHA_OIDC_AUDIENCE: ${{ inputs.audience }}
         BIVROTHA_ORG: ${{ inputs.org }}
         CONFIG: ${{ inputs.config }}
+        IN_ANNOTATIONS: ${{ inputs.annotations }}
         CLI: "@bivrotha/cli@${{ inputs.cli-version }}"
       run: |
         set -uo pipefail
         mapfile -t args < "$RUNNER_TEMP/bivrotha-args"
         write="$(cat "$RUNNER_TEMP/bivrotha-write")"
         [ -n "$write" ] && args+=("$write")
+        [ "$IN_ANNOTATIONS" = "true" ] && args+=(--format github)
         md="$RUNNER_TEMP/bivrotha-plan.md"
         npx -y -p "$CLI" bivrotha plan "$CONFIG" "${args[@]}" --detailed-exitcode --markdown "$md"
         code=$?
@@ -166,6 +180,8 @@ runs:
       env:
         BIVROTHA_API_URL: ${{ inputs.api-url }}
         BIVROTHA_TOKEN: ${{ inputs.token }}
+        BIVROTHA_OIDC: ${{ inputs.oidc == 'true' && '1' || '' }}
+        BIVROTHA_OIDC_AUDIENCE: ${{ inputs.audience }}
         BIVROTHA_ORG: ${{ inputs.org }}
         CONFIG: ${{ inputs.config }}
         CONFIRM_ENV: ${{ inputs.confirm-env }}
@@ -179,8 +195,8 @@ runs:
           --source "$GITHUB_REPOSITORY@${GITHUB_SHA:0:12}:$CONFIG"
         echo "applied=true" >> "$GITHUB_OUTPUT"
 
-    # Breaking schema changes without a major version bump fail this step. `--format github`
-    # (annotations on the changed lines) joins the compat call when the CLI has that flag.
+    # Breaking schema changes without a major version bump fail this step; with annotations on
+    # (the default) each problem shows on its line of the schema file.
     - id: schema-check
       if: inputs.mode == 'schema-check'
       shell: bash
@@ -188,6 +204,7 @@ runs:
       env:
         IN_SCHEMAS: ${{ inputs.schemas }}
         IN_BASE: ${{ inputs.base }}
+        IN_ANNOTATIONS: ${{ inputs.annotations }}
         CLI: "@bivrotha/cli@${{ inputs.cli-version }}"
       run: |
         set -euo pipefail
@@ -195,5 +212,7 @@ runs:
           echo "::error::mode schema-check needs the base input: a directory with the base branch's schemas"
           exit 1
         fi
-        npx -y -p "$CLI" bivrotha schema validate "$IN_SCHEMAS"
-        npx -y -p "$CLI" bivrotha schema compat "$IN_BASE" "$IN_SCHEMAS"
+        fmt=()
+        [ "$IN_ANNOTATIONS" = "true" ] && fmt=(--format github)
+        npx -y -p "$CLI" bivrotha schema validate "$IN_SCHEMAS" "${fmt[@]}"
+        npx -y -p "$CLI" bivrotha schema compat "$IN_BASE" "$IN_SCHEMAS" "${fmt[@]}"
