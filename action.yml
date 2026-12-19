@@ -214,5 +214,5 @@ runs:
         fi
         fmt=()
         [ "$IN_ANNOTATIONS" = "true" ] && fmt=(--format github)
-        npx -y -p "$CLI" bivrotha schema validate "$IN_SCHEMAS" "${fmt[@]}"
-        npx -y -p "$CLI" bivrotha schema compat "$IN_BASE" "$IN_SCHEMAS" "${fmt[@]}"
+        npx -y -p "$CLI" bivrotha schema validate "$IN_SCHEMAS" ${fmt[@]+"${fmt[@]}"}
+        npx -y -p "$CLI" bivrotha schema compat "$IN_BASE" "$IN_SCHEMAS" ${fmt[@]+"${fmt[@]}"}
