@@ -1,0 +1,21 @@
+# .github/workflows/bivrotha-schemas.yml: fail a pull request that breaks an event schema without a major version bump.
+name: bivrotha-schemas
+on:
+  pull_request:
+    paths: ["schemas/**"]
+permissions:
+  contents: read
+jobs:
+  schemas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - uses: bivrotha-dev/bivrotha-action@v1
+        with:
+          mode: schema-check
+          schemas: schemas
+          base: base/schemas

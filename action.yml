@@ -1,5 +1,5 @@
 name: Bivrotha config as code
-description: Plan your Bivrotha config on pull requests (as a PR comment) and apply it on merge.
+description: Plan your Bivrotha config on pull requests (as a PR comment) and apply it on merge, or check event schemas for breaking changes.
 author: Bivrotha
 branding: { icon: git-pull-request, color: purple }
 
@@ -11,17 +11,23 @@ inputs:
     description: Environment overlay (environments.<env> and <config>.<env>.yaml). Empty for none.
     default: ""
   mode:
-    description: "plan, apply, or auto (plan on pull_request, apply on push to the default branch)."
+    description: "plan, apply, auto (plan on pull_request, apply on push to the default branch), or schema-check (validate the schemas and fail on a breaking change without a major bump; needs no org or token)."
     default: auto
   api-url:
     description: Bivrotha app URL.
     default: https://app.bivrotha.com
   org:
-    description: Organization id (uuid).
-    required: true
+    description: Organization id (uuid). Required for plan, apply and auto.
+    default: ""
   token:
-    description: API token (a personal access token of a service user). Pass a secret, e.g. secrets.BIVROTHA_API_TOKEN.
-    required: true
+    description: API token (a personal access token of a service user). Pass a secret, e.g. secrets.BIVROTHA_TOKEN. Required for plan, apply and auto.
+    default: ""
+  schemas:
+    description: "mode schema-check: directory of *.schema.json files in the PR."
+    default: schemas
+  base:
+    description: "mode schema-check: directory with the base branch's schemas (a checkout of the base ref). Required for schema-check."
+    default: ""
   vars:
     description: "Extra variables, one name=value per line (become --var flags)."
     default: ""
@@ -72,9 +78,12 @@ runs:
 
     # Inputs reach the shell only through env vars, never ${{ }} inside scripts (no injection from PR content).
     - id: args
+      if: inputs.mode != 'schema-check'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
+        IN_ORG: ${{ inputs.org }}
+        IN_TOKEN: ${{ inputs.token }}
         IN_ENV: ${{ inputs.env }}
         IN_VARS: ${{ inputs.vars }}
         IN_PRUNE: ${{ inputs.prune }}
@@ -83,6 +92,10 @@ runs:
         IN_ADOPT_WRITE: ${{ inputs.adopt-write }}
       run: |
         set -euo pipefail
+        if [ -z "$IN_ORG" ] || [ -z "$IN_TOKEN" ]; then
+          echo "::error::the org and token inputs are required unless mode is schema-check"
+          exit 1
+        fi
         args=()
         [ -n "$IN_ENV" ] && args+=(--env "$IN_ENV")
         while IFS= read -r kv; do [ -n "$kv" ] && args+=(--var "$kv"); done <<< "$IN_VARS"
@@ -95,11 +108,12 @@ runs:
         printf '%s\n' "${args[@]}" > "$RUNNER_TEMP/bivrotha-args"
 
     - id: plan
+      if: inputs.mode != 'schema-check'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
         BIVROTHA_API_URL: ${{ inputs.api-url }}
-        BIVROTHA_API_TOKEN: ${{ inputs.token }}
+        BIVROTHA_TOKEN: ${{ inputs.token }}
         BIVROTHA_ORG: ${{ inputs.org }}
         CONFIG: ${{ inputs.config }}
         CLI: "@bivrotha/cli@${{ inputs.cli-version }}"
@@ -109,7 +123,7 @@ runs:
         write="$(cat "$RUNNER_TEMP/bivrotha-write")"
         [ -n "$write" ] && args+=("$write")
         md="$RUNNER_TEMP/bivrotha-plan.md"
-        npx -y -p "$CLI" net plan "$CONFIG" "${args[@]}" --detailed-exitcode --markdown "$md"
+        npx -y -p "$CLI" bivrotha plan "$CONFIG" "${args[@]}" --detailed-exitcode --markdown "$md"
         code=$?
         if [ -n "$write" ] && ! git diff --quiet; then
           { echo; echo "### Adopted from the workspace"; echo '```diff'; git diff; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -121,7 +135,7 @@ runs:
         [ -f "$md" ] && cat "$md" >> "$GITHUB_STEP_SUMMARY"
         exit "$code"
 
-    - if: always() && github.event_name == 'pull_request' && inputs.comment == 'true' && steps.plan.outputs.markdown != ''
+    - if: always() && inputs.mode != 'schema-check' && github.event_name == 'pull_request' && inputs.comment == 'true' && steps.plan.outputs.markdown != ''
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
@@ -151,7 +165,7 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         BIVROTHA_API_URL: ${{ inputs.api-url }}
-        BIVROTHA_API_TOKEN: ${{ inputs.token }}
+        BIVROTHA_TOKEN: ${{ inputs.token }}
         BIVROTHA_ORG: ${{ inputs.org }}
         CONFIG: ${{ inputs.config }}
         CONFIRM_ENV: ${{ inputs.confirm-env }}
@@ -160,7 +174,26 @@ runs:
         set -euo pipefail
         mapfile -t args < "$RUNNER_TEMP/bivrotha-args"
         [ -n "$CONFIRM_ENV" ] && args+=(--confirm-env "$CONFIRM_ENV")
-        # Exit 3: the plan touches sensitive settings and has no approval yet (see README, Approvals).
-        npx -y -p "$CLI" net apply "$CONFIG" "${args[@]}" --yes \
+        # Exit 7: the plan touches sensitive settings and has no approval yet (see README, Approvals).
+        npx -y -p "$CLI" bivrotha apply "$CONFIG" "${args[@]}" --yes \
           --source "$GITHUB_REPOSITORY@${GITHUB_SHA:0:12}:$CONFIG"
         echo "applied=true" >> "$GITHUB_OUTPUT"
+
+    # Breaking schema changes without a major version bump fail this step. `--format github`
+    # (annotations on the changed lines) joins the compat call when the CLI has that flag.
+    - id: schema-check
+      if: inputs.mode == 'schema-check'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        IN_SCHEMAS: ${{ inputs.schemas }}
+        IN_BASE: ${{ inputs.base }}
+        CLI: "@bivrotha/cli@${{ inputs.cli-version }}"
+      run: |
+        set -euo pipefail
+        if [ -z "$IN_BASE" ]; then
+          echo "::error::mode schema-check needs the base input: a directory with the base branch's schemas"
+          exit 1
+        fi
+        npx -y -p "$CLI" bivrotha schema validate "$IN_SCHEMAS"
+        npx -y -p "$CLI" bivrotha schema compat "$IN_BASE" "$IN_SCHEMAS"

@@ -1,6 +1,6 @@
 # Bivrotha config as code: GitHub Action
 
-Plan your Bivrotha config on pull requests (posted as one sticky PR comment, updated on each push) and apply it when the PR merges.
+Plan your Bivrotha config on pull requests (posted as one sticky PR comment, updated on each push) and apply it when the PR merges. `mode: schema-check` instead validates your event schemas and fails a pull request that breaks one without a major version bump.
 
 This repository is a read-only mirror of the action in the Bivrotha monorepo. Open issues here; changes land upstream and sync automatically.
 
@@ -21,7 +21,7 @@ jobs:
       - uses: bivrotha-dev/bivrotha-action@v1
         with:
           org: ${{ vars.BIVROTHA_ORG }}
-          token: ${{ secrets.BIVROTHA_API_TOKEN }}
+          token: ${{ secrets.BIVROTHA_TOKEN }}
 ```
 
 With `mode: auto` (the default) the action plans on `pull_request` and applies on a push to the default branch. A multi-environment setup is in [examples/bivrotha.yml](examples/bivrotha.yml).
@@ -32,10 +32,12 @@ With `mode: auto` (the default) the action plans on `pull_request` and applies o
 | ----------------------- | -------------------------- | -------------------------------------------------------------------------------------------- |
 | `config`                | `bivrotha.yaml`            | config file                                                                                  |
 | `env`                   |                            | environment overlay (`environments.<env>` and `<config>.<env>.yaml`)                         |
-| `mode`                  | `auto`                     | `plan`, `apply` or `auto`                                                                    |
+| `mode`                  | `auto`                     | `plan`, `apply`, `auto` or `schema-check`                                                    |
 | `api-url`               | `https://app.bivrotha.com` |                                                                                              |
-| `org`                   | required                   | organization id                                                                              |
-| `token`                 | required                   | API token of a service user, from a secret                                                   |
+| `org`                   | required except schema-check | organization id                                                                            |
+| `token`                 | required except schema-check | API token of a service user, from a secret                                                 |
+| `schemas`               | `schemas`                  | `schema-check`: directory of `*.schema.json` files in the pull request                       |
+| `base`                  |                            | `schema-check`: directory with the base branch's schemas (required)                          |
 | `vars`                  |                            | one `name=value` per line, passed as `--var`                                                 |
 | `prune`                 | `false`                    | delete resources of managed kinds that the file no longer lists                              |
 | `on-drift`              | `overwrite`                | `overwrite`, `adopt` or `fail` when the dashboard changed a managed resource                 |
@@ -48,6 +50,25 @@ With `mode: auto` (the default) the action plans on `pull_request` and applies o
 
 Outputs: `has-changes`, `plan-markdown` (path), `applied`, `adopted`.
 
+## Checking event schemas
+
+`mode: schema-check` runs `bivrotha schema validate` on `schemas` and then `bivrotha schema compat` against the base branch's copy in `base`. It exits 1 when a change needs a bigger version bump than the schema declares, for example removing a required field in a minor version. It needs no `org` or `token`. A full workflow is in [examples/schema-check.yml](examples/schema-check.yml).
+
+Pin the action by commit, so a moved tag cannot change what runs in your pipeline (the comment keeps the version readable for Dependabot):
+
+```yaml
+      - uses: bivrotha-dev/bivrotha-action@<40-character commit sha> # v1.x.y
+        with:
+          mode: schema-check
+          base: base/schemas
+```
+
+The job needs `permissions: { contents: read }`. Plan runs that post the comment also need `pull-requests: write`, and `id-token: write` when the token comes from OIDC.
+
+The input values never reach the shell as text: the action passes them through environment variables, so a `schemas` value such as `x"; echo INJECTED; "` is only a path that does not exist.
+
+The older `action/action.yml` of the `@bivrotha/cli` package does the same check; it is deprecated, use `mode: schema-check` here.
+
 ## Keeping the file in step with the dashboard
 
 With `on-drift: adopt` and `adopt-write: true` a plan run copies fields edited in the dashboard back into the YAML (only the changed lines, comments kept, in the file each value came from), prints the git diff in the job summary and sets the `adopted` output. Nothing is committed by the action: [examples/adopt-drift.yml](examples/adopt-drift.yml) opens a pull request with the change on a schedule. A field written as `${var:...}` or `${env:...}` is never rewritten; it is listed in the log instead.
@@ -58,11 +79,11 @@ The config never holds a secret. Fields such as `secret`, `apiToken` or a destin
 
 ## Approvals
 
-When the org's config policy requires approval (`PUT /api/v1/config/policy`, owners only), any plan that changes consent settings, a property's sharing mode, handoff, destinations, connectors or users needs a second person. Until someone approves it, apply exits with code 3:
+When the org's config policy requires approval (`PUT /api/v1/config/policy`, owners only), any plan that changes consent settings, a property's sharing mode, handoff, destinations, connectors or users needs a second person. Until someone approves it, apply exits with code 7:
 
 ```sh
-net approval request bivrotha.yaml --env prod     # in the PR, or locally: prints an id
-net approval approve <id>                          # a different person with the approver, admin or owner role
+bivrotha approval request bivrotha.yaml --env prod     # in the PR, or locally: prints an id
+bivrotha approval approve <id>                          # a different person with the approver, admin or owner role
 ```
 
 The approval covers the plan digest, which is a hash of the exact changes. If the file changes after approval, it needs a new approval.

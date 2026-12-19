@@ -19,7 +19,7 @@ jobs:
           on-drift: adopt
           adopt-write: "true"
           org: ${{ vars.BIVROTHA_ORG }}
-          token: ${{ secrets.BIVROTHA_API_TOKEN }}
+          token: ${{ secrets.BIVROTHA_TOKEN }}
       - if: steps.bivrotha.outputs.adopted == 'true'
         uses: peter-evans/create-pull-request@v7
         with:

@@ -6,5 +6,16 @@ All notable changes to this SDK. Format: [Keep a Changelog](https://keepachangel
 
 ### Added
 
+- `mode: schema-check` with the `schemas` and `base` inputs: validates event schemas and fails on a breaking change without a major version bump. Example `examples/schema-check.yml`.
 - `adopt-write` input and `adopted` output: with `on-drift: adopt`, write dashboard edits back into the config files and show the diff in the job summary; example `examples/adopt-drift.yml`.
 - Plans config on pull requests (one sticky PR comment) and applies it on merge.
+
+### Changed
+
+- The token is passed to the CLI as `BIVROTHA_TOKEN` (was `BIVROTHA_API_TOKEN`); the examples use `secrets.BIVROTHA_TOKEN`. Secrets you already named `BIVROTHA_API_TOKEN` keep working, only the example name changes.
+- The action runs `bivrotha` instead of the deprecated `net` binary.
+- `org` and `token` are only required outside `mode: schema-check`.
+
+### Fixed
+
+- The approval comment names exit code 7, the code `apply` returns when a plan needs approval.
