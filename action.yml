@@ -11,22 +11,25 @@ inputs:
     description: Environment overlay (environments.<env> and <config>.<env>.yaml). Empty for none.
     default: ""
   mode:
-    description: "plan, apply, auto (plan on pull_request, apply on push to the default branch), or schema-check (validate the schemas and fail on a breaking change without a major bump; needs no org or token)."
+    description: "plan, apply, auto (plan on pull_request, apply on push to the default branch), or schema-check (validate the schemas, review the change as one sticky pull request comment and fail on a breaking change without a major bump; org and token add the dependents of changed fields)."
     default: auto
   api-url:
     description: Bivrotha app URL.
     default: https://app.bivrotha.com
   org:
-    description: Organization id (uuid). Required for plan, apply and auto.
+    description: Organization id (uuid). Required for plan, apply and auto; with mode schema-check it adds the audiences, journeys, destinations and other objects that read a changed field to the comment.
     default: ""
   token:
-    description: API token (a personal access token of a service user). Pass a secret, e.g. secrets.BIVROTHA_TOKEN. Required for plan, apply and auto.
+    description: API token (a personal access token of a service user). Pass a secret, e.g. secrets.BIVROTHA_TOKEN. Required for plan, apply and auto; optional with mode schema-check.
     default: ""
   schemas:
     description: "mode schema-check: directory of *.schema.json files in the PR."
     default: schemas
   base:
     description: "mode schema-check: directory with the base branch's schemas (a checkout of the base ref). Required for schema-check."
+    default: ""
+  src:
+    description: "mode schema-check: source directory to scan for the tracked call sites of each changed event (file and line in the comment). Empty: no call sites."
     default: ""
   vars:
     description: "Extra variables, one name=value per line (become --var flags)."
@@ -44,7 +47,7 @@ inputs:
     description: Sent as x-confirm-environment on writes to prod properties (set to prod when applying to prod).
     default: ""
   comment:
-    description: Post the plan as a sticky PR comment (needs permissions pull-requests write).
+    description: Post the plan, or with mode schema-check the schema review, as a sticky PR comment (needs permissions pull-requests write).
     default: "true"
   fail-on-drift-in-plan:
     description: Fail the PR check when the live workspace was edited outside config.
@@ -69,6 +72,9 @@ outputs:
   applied:
     description: "true when this run applied the plan."
     value: ${{ steps.apply.outputs.applied }}
+  review-markdown:
+    description: "mode schema-check: path to the rendered schema review (markdown)."
+    value: ${{ steps.schema-check.outputs.markdown }}
 
 runs:
   using: composite
@@ -179,8 +185,9 @@ runs:
           --source "$GITHUB_REPOSITORY@${GITHUB_SHA:0:12}:$CONFIG"
         echo "applied=true" >> "$GITHUB_OUTPUT"
 
-    # Breaking schema changes without a major version bump fail this step. `--format github`
-    # (annotations on the changed lines) joins the compat call when the CLI has that flag.
+    # `schema review` prints the one comment (verdict, fields, call sites, dependents) and exits 1 on a
+    # breaking change without a major bump, the rule `schema compat` applies; the comment is posted
+    # below even when this step fails. Inputs reach the shell only through env.
     - id: schema-check
       if: inputs.mode == 'schema-check'
       shell: bash
@@ -188,12 +195,42 @@ runs:
       env:
         IN_SCHEMAS: ${{ inputs.schemas }}
         IN_BASE: ${{ inputs.base }}
+        IN_SRC: ${{ inputs.src }}
+        BIVROTHA_API_URL: ${{ inputs.api-url }}
+        BIVROTHA_TOKEN: ${{ inputs.token }}
+        BIVROTHA_ORG: ${{ inputs.org }}
         CLI: "@bivrotha/cli@${{ inputs.cli-version }}"
       run: |
-        set -euo pipefail
+        set -uo pipefail
         if [ -z "$IN_BASE" ]; then
           echo "::error::mode schema-check needs the base input: a directory with the base branch's schemas"
           exit 1
         fi
-        npx -y -p "$CLI" bivrotha schema validate "$IN_SCHEMAS"
-        npx -y -p "$CLI" bivrotha schema compat "$IN_BASE" "$IN_SCHEMAS"
+        npx -y -p "$CLI" bivrotha schema validate "$IN_SCHEMAS" || exit 1
+        md="$RUNNER_TEMP/bivrotha-schema-review.md"
+        args=()
+        [ -n "$IN_SRC" ] && args+=(--src "$IN_SRC")
+        npx -y -p "$CLI" bivrotha schema review "$IN_BASE" "$IN_SCHEMAS" "${args[@]}" > "$md"
+        code=$?
+        [ -s "$md" ] && echo "markdown=$md" >> "$GITHUB_OUTPUT" && cat "$md" >> "$GITHUB_STEP_SUMMARY"
+        exit "$code"
+
+    # One comment per pull request: found by its first line and edited in place on the next push.
+    - if: always() && inputs.mode == 'schema-check' && github.event_name == 'pull_request' && inputs.comment == 'true' && steps.schema-check.outputs.markdown != ''
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR: ${{ github.event.pull_request.number }}
+        MD: ${{ steps.schema-check.outputs.markdown }}
+      run: |
+        set -euo pipefail
+        [ -s "$MD" ] || exit 0
+        marker="<!-- bivrotha-schema-review -->"
+        body="$(cat "$MD")"
+        id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+          --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n1)
+        if [ -n "$id" ]; then
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" >/dev/null
+        else
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" >/dev/null
+        fi

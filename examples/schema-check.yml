@@ -1,10 +1,11 @@
-# .github/workflows/bivrotha-schemas.yml: fail a pull request that breaks an event schema without a major version bump.
+# .github/workflows/bivrotha-schemas.yml: review the event schema changes of a pull request in one comment and fail a breaking change without a major version bump.
 name: bivrotha-schemas
 on:
   pull_request:
     paths: ["schemas/**"]
 permissions:
   contents: read
+  pull-requests: write # for the review comment
 jobs:
   schemas:
     runs-on: ubuntu-latest
@@ -19,3 +20,6 @@ jobs:
           mode: schema-check
           schemas: schemas
           base: base/schemas
+          src: src # the call sites of each changed event
+          org: ${{ vars.BIVROTHA_ORG }} # optional: with a token, lists what depends on a changed field
+          token: ${{ secrets.BIVROTHA_TOKEN }}

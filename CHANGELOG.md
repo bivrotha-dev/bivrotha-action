@@ -6,6 +6,7 @@ All notable changes to this SDK. Format: [Keep a Changelog](https://keepachangel
 
 ### Added
 
+- `mode: schema-check` runs `bivrotha schema review`: one sticky pull request comment (`<!-- bivrotha-schema-review -->`) with the verdict, changed events and fields, call sites from the new `src` input and, with `org` and `token`, the audiences, journeys, destinations and other objects that read a changed field. Output `review-markdown`. Still exits 1 on a breaking change without a major bump.
 - `mode: schema-check` with the `schemas` and `base` inputs: validates event schemas and fails on a breaking change without a major version bump. Example `examples/schema-check.yml`.
 - `adopt-write` input and `adopted` output: with `on-drift: adopt`, write dashboard edits back into the config files and show the diff in the job summary; example `examples/adopt-drift.yml`.
 - Plans config on pull requests (one sticky PR comment) and applies it on merge.

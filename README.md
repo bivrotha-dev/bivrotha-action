@@ -38,6 +38,7 @@ With `mode: auto` (the default) the action plans on `pull_request` and applies o
 | `token`                 | required except schema-check | API token of a service user, from a secret                                                 |
 | `schemas`               | `schemas`                  | `schema-check`: directory of `*.schema.json` files in the pull request                       |
 | `base`                  |                            | `schema-check`: directory with the base branch's schemas (required)                          |
+| `src`                   |                            | `schema-check`: source directory scanned for the call sites of each changed event            |
 | `vars`                  |                            | one `name=value` per line, passed as `--var`                                                 |
 | `prune`                 | `false`                    | delete resources of managed kinds that the file no longer lists                              |
 | `on-drift`              | `overwrite`                | `overwrite`, `adopt` or `fail` when the dashboard changed a managed resource                 |
@@ -52,7 +53,7 @@ Outputs: `has-changes`, `plan-markdown` (path), `applied`, `adopted`.
 
 ## Checking event schemas
 
-`mode: schema-check` runs `bivrotha schema validate` on `schemas` and then `bivrotha schema compat` against the base branch's copy in `base`. It exits 1 when a change needs a bigger version bump than the schema declares, for example removing a required field in a minor version. It needs no `org` or `token`. A full workflow is in [examples/schema-check.yml](examples/schema-check.yml).
+`mode: schema-check` runs `bivrotha schema validate` on `schemas` and then `bivrotha schema review` against the base branch's copy in `base`. It posts one sticky pull request comment (first line `<!-- bivrotha-schema-review -->`, edited on each push) with the verdict, the events and fields added, removed or changed, the call sites (file and line) of each changed event under `src`, and, when `org` and `token` are given, the audiences, journeys, destinations, computed traits, transformations, flags and experiments that read a removed or retyped field. It exits 1 when a change needs a bigger version bump than the schema declares, for example removing a field in a minor version (the rule of `schema compat`). It needs no `org` or `token`; without them the comment has no dependents. The job needs `pull-requests: write` for the comment, or `comment: "false"`. A full workflow is in [examples/schema-check.yml](examples/schema-check.yml).
 
 Pin the action by commit, so a moved tag cannot change what runs in your pipeline (the comment keeps the version readable for Dependabot):
 
