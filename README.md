@@ -2,7 +2,7 @@
 
 Plan your Bivrotha config on pull requests (posted as one sticky PR comment, updated on each push) and apply it when the PR merges. `mode: schema-check` instead validates your event schemas and fails a pull request that breaks one without a major version bump.
 
-This repository is a read-only mirror of the action in the Bivrotha monorepo. Open issues here; changes land upstream and sync automatically.
+This repository is a read-only mirror of the action in the Bivrotha monorepo. Open issues [here](https://github.com/bivrotha-dev/bivrotha-action/issues/new?template=sdk.yml); changes land upstream and sync automatically.
 
 ## Usage
 
