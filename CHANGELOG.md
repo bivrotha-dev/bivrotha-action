@@ -6,6 +6,7 @@ All notable changes to this SDK. Format: [Keep a Changelog](https://keepachangel
 
 ### Added
 
+- The plan job adds the resources edited outside config (`bivrotha drift`) to the job summary; the README recommends `on-drift: fail`. The default stays `overwrite`.
 - `fail-on-warnings` input: passes `--fail-on-warnings` to `plan` and `apply`, so an audience that names something matching nothing fails the check.
 - `mode: schema-check` runs `bivrotha schema review`: one sticky pull request comment (`<!-- bivrotha-schema-review -->`) with the verdict, changed events and fields, call sites from the new `src` input and, with `org` and `token`, the audiences, journeys, destinations and other objects that read a changed field. Output `review-markdown`. Still exits 1 on a breaking change without a major bump.
 - `mode: schema-check` with the `schemas` and `base` inputs: validates event schemas and fails on a breaking change without a major version bump. Example `examples/schema-check.yml`.

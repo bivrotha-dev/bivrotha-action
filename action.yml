@@ -47,7 +47,7 @@ inputs:
     description: Delete resources of managed kinds that are not in the file.
     default: "false"
   on-drift:
-    description: "overwrite (default), adopt (keep dashboard edits, print them), or fail."
+    description: "overwrite (default; the file's values replace the edits), adopt (keep dashboard edits, print them), or fail (stop and name them). Recommended for a pipeline: fail."
     default: overwrite
   adopt-write:
     description: "With on-drift adopt: write the dashboard's values back into the config files (plan only) and show the git diff in the job summary. Pair it with a create-pull-request step (see examples/adopt-drift.yml)."
@@ -155,6 +155,11 @@ runs:
           echo "adopted=true" >> "$GITHUB_OUTPUT"
         fi
         echo "markdown=$md" >> "$GITHUB_OUTPUT"
+        # DX-68: resources edited outside config, the ones the server marked and the ones the plan found
+        edited="$(npx -y -p "$CLI" bivrotha drift "$CONFIG" "${args[@]}" --exit-code 2>/dev/null)"
+        if [ "$?" = 2 ]; then
+          { echo; echo "### Edited outside config"; echo '```'; echo "$edited"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        fi
         if [ "$code" = 2 ]; then echo "has-changes=true" >> "$GITHUB_OUTPUT"; code=0
         else echo "has-changes=false" >> "$GITHUB_OUTPUT"; fi
         [ -f "$md" ] && cat "$md" >> "$GITHUB_STEP_SUMMARY"
