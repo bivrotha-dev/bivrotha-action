@@ -31,6 +31,9 @@ inputs:
   on-drift:
     description: "overwrite (default), adopt (keep dashboard edits, print them), or fail."
     default: overwrite
+  adopt-write:
+    description: "With on-drift adopt: write the dashboard's values back into the config files (plan only) and show the git diff in the job summary. Pair it with a create-pull-request step (see examples/adopt-drift.yml)."
+    default: "false"
   confirm-env:
     description: Sent as x-confirm-environment on writes to prod properties (set to prod when applying to prod).
     default: ""
@@ -54,6 +57,9 @@ outputs:
   plan-markdown:
     description: Path to the rendered plan (markdown).
     value: ${{ steps.plan.outputs.markdown }}
+  adopted:
+    description: "true when adopt-write changed files in the working tree."
+    value: ${{ steps.plan.outputs.adopted }}
   applied:
     description: "true when this run applied the plan."
     value: ${{ steps.apply.outputs.applied }}
@@ -74,6 +80,7 @@ runs:
         IN_PRUNE: ${{ inputs.prune }}
         IN_DRIFT: ${{ inputs.on-drift }}
         IN_DRIFT_FAIL: ${{ inputs.fail-on-drift-in-plan }}
+        IN_ADOPT_WRITE: ${{ inputs.adopt-write }}
       run: |
         set -euo pipefail
         args=()
@@ -83,6 +90,8 @@ runs:
         drift="$IN_DRIFT"
         [ "$IN_DRIFT_FAIL" = "true" ] && drift=fail
         args+=(--on-drift "$drift")
+        # --write is for the plan step only: it edits the checked-out files and an apply must not
+        printf '%s\n' "$([ "$IN_ADOPT_WRITE" = "true" ] && [ "$drift" = adopt ] && echo --write)" > "$RUNNER_TEMP/bivrotha-write"
         printf '%s\n' "${args[@]}" > "$RUNNER_TEMP/bivrotha-args"
 
     - id: plan
@@ -97,9 +106,15 @@ runs:
       run: |
         set -uo pipefail
         mapfile -t args < "$RUNNER_TEMP/bivrotha-args"
+        write="$(cat "$RUNNER_TEMP/bivrotha-write")"
+        [ -n "$write" ] && args+=("$write")
         md="$RUNNER_TEMP/bivrotha-plan.md"
         npx -y -p "$CLI" net plan "$CONFIG" "${args[@]}" --detailed-exitcode --markdown "$md"
         code=$?
+        if [ -n "$write" ] && ! git diff --quiet; then
+          { echo; echo "### Adopted from the workspace"; echo '```diff'; git diff; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "adopted=true" >> "$GITHUB_OUTPUT"
+        fi
         echo "markdown=$md" >> "$GITHUB_OUTPUT"
         if [ "$code" = 2 ]; then echo "has-changes=true" >> "$GITHUB_OUTPUT"; code=0
         else echo "has-changes=false" >> "$GITHUB_OUTPUT"; fi

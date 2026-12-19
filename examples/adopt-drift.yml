@@ -1,0 +1,29 @@
+# .github/workflows/bivrotha-adopt.yml: once a day, pull dashboard edits back into the config as a pull request.
+name: bivrotha-adopt
+on:
+  schedule: [{ cron: "17 6 * * *" }]
+  workflow_dispatch: {}
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  adopt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: bivrotha
+        uses: bivrotha-dev/bivrotha-action@v1
+        with:
+          mode: plan
+          comment: "false"
+          on-drift: adopt
+          adopt-write: "true"
+          org: ${{ vars.BIVROTHA_ORG }}
+          token: ${{ secrets.BIVROTHA_API_TOKEN }}
+      - if: steps.bivrotha.outputs.adopted == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: bivrotha/adopt-drift
+          title: "bivrotha: adopt dashboard changes"
+          commit-message: "bivrotha: adopt dashboard changes"
+          body: "The workspace was edited outside config. This pulls those values back into the file; review the diff."
