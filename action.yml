@@ -40,6 +40,9 @@ inputs:
   adopt-write:
     description: "With on-drift adopt: write the dashboard's values back into the config files (plan only) and show the git diff in the job summary. Pair it with a create-pull-request step (see examples/adopt-drift.yml)."
     default: "false"
+  fail-on-warnings:
+    description: "Fail plan and apply (exit 5) when an audience in the config names an event, trait, model or taxonomy node that matches nothing the org has."
+    default: "false"
   confirm-env:
     description: Sent as x-confirm-environment on writes to prod properties (set to prod when applying to prod).
     default: ""
@@ -90,6 +93,7 @@ runs:
         IN_DRIFT: ${{ inputs.on-drift }}
         IN_DRIFT_FAIL: ${{ inputs.fail-on-drift-in-plan }}
         IN_ADOPT_WRITE: ${{ inputs.adopt-write }}
+        IN_FAIL_WARN: ${{ inputs.fail-on-warnings }}
       run: |
         set -euo pipefail
         if [ -z "$IN_ORG" ] || [ -z "$IN_TOKEN" ]; then
@@ -100,6 +104,7 @@ runs:
         [ -n "$IN_ENV" ] && args+=(--env "$IN_ENV")
         while IFS= read -r kv; do [ -n "$kv" ] && args+=(--var "$kv"); done <<< "$IN_VARS"
         [ "$IN_PRUNE" = "true" ] && args+=(--prune)
+        [ "$IN_FAIL_WARN" = "true" ] && args+=(--fail-on-warnings)
         drift="$IN_DRIFT"
         [ "$IN_DRIFT_FAIL" = "true" ] && drift=fail
         args+=(--on-drift "$drift")

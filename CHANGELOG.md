@@ -6,6 +6,7 @@ All notable changes to this SDK. Format: [Keep a Changelog](https://keepachangel
 
 ### Added
 
+- `fail-on-warnings` input: passes `--fail-on-warnings` to `plan` and `apply`, so an audience that names something matching nothing fails the check.
 - `mode: schema-check` with the `schemas` and `base` inputs: validates event schemas and fails on a breaking change without a major version bump. Example `examples/schema-check.yml`.
 - `adopt-write` input and `adopted` output: with `on-drift: adopt`, write dashboard edits back into the config files and show the diff in the job summary; example `examples/adopt-drift.yml`.
 - Plans config on pull requests (one sticky PR comment) and applies it on merge.

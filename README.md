@@ -42,6 +42,7 @@ With `mode: auto` (the default) the action plans on `pull_request` and applies o
 | `prune`                 | `false`                    | delete resources of managed kinds that the file no longer lists                              |
 | `on-drift`              | `overwrite`                | `overwrite`, `adopt` or `fail` when the dashboard changed a managed resource                 |
 | `fail-on-drift-in-plan` | `false`                    | fail the PR check on drift                                                                   |
+| `fail-on-warnings`      | `false`                    | fail plan and apply (exit 5) when an audience names an event, trait, model or taxonomy node that matches nothing |
 | `adopt-write`           | `false`                    | with `on-drift: adopt`, write the dashboard's values into the config files and show the diff |
 | `confirm-env`           |                            | `prod` to allow writes to prod properties                                                    |
 | `comment`               | `true`                     | sticky PR comment with the plan                                                              |
