@@ -210,7 +210,7 @@ runs:
         md="$RUNNER_TEMP/bivrotha-schema-review.md"
         args=()
         [ -n "$IN_SRC" ] && args+=(--src "$IN_SRC")
-        npx -y -p "$CLI" bivrotha schema review "$IN_BASE" "$IN_SCHEMAS" "${args[@]}" > "$md"
+        npx -y -p "$CLI" bivrotha schema review "$IN_BASE" "$IN_SCHEMAS" ${args[@]+"${args[@]}"} > "$md"
         code=$?
         [ -s "$md" ] && echo "markdown=$md" >> "$GITHUB_OUTPUT" && cat "$md" >> "$GITHUB_STEP_SUMMARY"
         exit "$code"
