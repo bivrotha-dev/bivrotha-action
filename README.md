@@ -28,30 +28,30 @@ With `mode: auto` (the default) the action plans on `pull_request` and applies o
 
 ## Inputs
 
-| input                   | default                    | meaning                                                                                      |
-| ----------------------- | -------------------------- | -------------------------------------------------------------------------------------------- |
-| `config`                | `bivrotha.yaml`            | config file                                                                                  |
-| `env`                   |                            | environment overlay (`environments.<env>` and `<config>.<env>.yaml`)                         |
-| `mode`                  | `auto`                     | `plan`, `apply`, `auto` or `schema-check`                                                    |
-| `api-url`               | `https://app.bivrotha.com` |                                                                                              |
-| `org`                   | required except schema-check | organization id                                                                            |
-| `token`                 | required except schema-check and `oidc` | API token of a service user, from a secret                                      |
-| `oidc`                  | `false`                    | sign in with the job's identity token instead of `token` (needs `id-token: write`; see [CI guide](https://bivrotha.com/docs/guides/ci)) |
-| `audience`              | `bivrotha`                 | `oidc`: the audience the identity token is requested for                                     |
-| `annotations`           | `true`                     | print the plan and schema problems as annotations on the pull request (`--format github`)    |
-| `schemas`               | `schemas`                  | `schema-check`: directory of `*.schema.json` files in the pull request                       |
-| `base`                  |                            | `schema-check`: directory with the base branch's schemas (required)                          |
-| `src`                   |                            | `schema-check`: source directory scanned for the call sites of each changed event            |
-| `vars`                  |                            | one `name=value` per line, passed as `--var`                                                 |
-| `prune`                 | `false`                    | delete resources of managed kinds that the file no longer lists                              |
-| `on-drift`              | `overwrite`                | `overwrite`, `adopt` or `fail` when the dashboard changed a managed resource                 |
-| `fail-on-drift-in-plan` | `false`                    | fail the PR check on drift                                                                   |
-| `fail-on-warnings`      | `false`                    | fail plan and apply (exit 5) when an audience names an event, trait, model or taxonomy node that matches nothing |
-| `adopt-write`           | `false`                    | with `on-drift: adopt`, write the dashboard's values into the config files and show the diff |
-| `confirm-env`           |                            | `prod` to allow writes to prod properties                                                    |
-| `comment`               | `true`                     | sticky PR comment with the plan                                                              |
-| `cli-version`           | `latest`                   | `@bivrotha/cli` version                                                                      |
-| `working-directory`     | `.`                        |                                                                                              |
+| input                   | default                                 | meaning                                                                                                                                 |
+| ----------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `config`                | `bivrotha.yaml`                         | config file                                                                                                                             |
+| `env`                   |                                         | environment overlay (`environments.<env>` and `<config>.<env>.yaml`)                                                                    |
+| `mode`                  | `auto`                                  | `plan`, `apply`, `auto` or `schema-check`                                                                                               |
+| `api-url`               | `https://app.bivrotha.com`              |                                                                                                                                         |
+| `org`                   | required except schema-check            | organization id                                                                                                                         |
+| `token`                 | required except schema-check and `oidc` | API token of a service user, from a secret                                                                                              |
+| `oidc`                  | `false`                                 | sign in with the job's identity token instead of `token` (needs `id-token: write`; see [CI guide](https://bivrotha.com/docs/guides/ci)) |
+| `audience`              | `bivrotha`                              | `oidc`: the audience the identity token is requested for                                                                                |
+| `annotations`           | `true`                                  | print the plan and schema problems as annotations on the pull request (`--format github`)                                               |
+| `schemas`               | `schemas`                               | `schema-check`: directory of `*.schema.json` files in the pull request                                                                  |
+| `base`                  |                                         | `schema-check`: directory with the base branch's schemas (required)                                                                     |
+| `src`                   |                                         | `schema-check`: source directory scanned for the call sites of each changed event                                                       |
+| `vars`                  |                                         | one `name=value` per line, passed as `--var`                                                                                            |
+| `prune`                 | `false`                                 | delete resources of managed kinds that the file no longer lists                                                                         |
+| `on-drift`              | `overwrite`                             | `overwrite`, `adopt` or `fail` when the dashboard changed a managed resource                                                            |
+| `fail-on-drift-in-plan` | `false`                                 | fail the PR check on drift                                                                                                              |
+| `fail-on-warnings`      | `false`                                 | fail plan and apply (exit 5) when an audience names an event, trait, model or taxonomy node that matches nothing                        |
+| `adopt-write`           | `false`                                 | with `on-drift: adopt`, write the dashboard's values into the config files and show the diff                                            |
+| `confirm-env`           |                                         | `prod` to allow writes to prod properties                                                                                               |
+| `comment`               | `true`                                  | sticky PR comment with the plan                                                                                                         |
+| `cli-version`           | `latest`                                | `@bivrotha/cli` version                                                                                                                 |
+| `working-directory`     | `.`                                     |                                                                                                                                         |
 
 Outputs: `has-changes`, `plan-markdown` (path), `applied`, `adopted`.
 
@@ -62,10 +62,10 @@ Outputs: `has-changes`, `plan-markdown` (path), `applied`, `adopted`.
 Pin the action by commit, so a moved tag cannot change what runs in your pipeline (the comment keeps the version readable for Dependabot):
 
 ```yaml
-      - uses: bivrotha-dev/bivrotha-action@<40-character commit sha> # v1.x.y
-        with:
-          mode: schema-check
-          base: base/schemas
+- uses: bivrotha-dev/bivrotha-action@<40-character commit sha> # v1.x.y
+  with:
+    mode: schema-check
+    base: base/schemas
 ```
 
 The job needs `permissions: { contents: read }`. Plan runs that post the comment also need `pull-requests: write`, and `id-token: write` when the token comes from OIDC.
