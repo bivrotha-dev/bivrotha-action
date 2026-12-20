@@ -55,6 +55,8 @@ With `mode: auto` (the default) the action plans on `pull_request` and applies o
 
 Outputs: `has-changes`, `plan-markdown` (path), `applied`, `adopted`.
 
+When `token` is a stored token (not `oidc`), a step before plan and apply reads `GET /agents/me` and prints a warning annotation when the token expires within 14 days (an error once it has expired), with how to rotate it (`bivrotha tokens rotate --overlap-hours 24`). It never fails the job.
+
 ## Checking event schemas
 
 `mode: schema-check` runs `bivrotha schema validate` on `schemas` and then `bivrotha schema review` against the base branch's copy in `base`. It posts one sticky pull request comment (first line `<!-- bivrotha-schema-review -->`, edited on each push) with the verdict, the events and fields added, removed or changed, the call sites (file and line) of each changed event under `src`, and, when `org` and `token` are given, the audiences, journeys, destinations, computed traits, transformations, flags and experiments that read a removed or retyped field. It exits 1 when a change needs a bigger version bump than the schema declares, for example removing a field in a minor version (the rule of `schema compat`). It needs no `org` or `token`; without them the comment has no dependents. The job needs `pull-requests: write` for the comment, or `comment: "false"`. A full workflow is in [examples/schema-check.yml](examples/schema-check.yml).
