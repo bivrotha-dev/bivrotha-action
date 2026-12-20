@@ -62,10 +62,10 @@ Outputs: `has-changes`, `plan-markdown` (path), `applied`, `adopted`.
 Pin the action by commit, so a moved tag cannot change what runs in your pipeline (the comment keeps the version readable for Dependabot):
 
 ```yaml
-      - uses: bivrotha-dev/bivrotha-action@<40-character commit sha> # v1.x.y
-        with:
-          mode: schema-check
-          base: base/schemas
+- uses: bivrotha-dev/bivrotha-action@<40-character commit sha> # v1.x.y
+  with:
+    mode: schema-check
+    base: base/schemas
 ```
 
 The job needs `permissions: { contents: read }`. Plan runs that post the comment also need `pull-requests: write`, and `id-token: write` when the token comes from OIDC.
