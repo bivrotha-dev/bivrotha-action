@@ -6,6 +6,7 @@ All notable changes to this SDK. Format: [Keep a Changelog](https://keepachangel
 
 ### Added
 
+- A `token-expiry` step runs before plan and apply (skipped with `oidc` or an empty `token`): it warns, as an annotation, when the token in `BIVROTHA_TOKEN` expires within 14 days and names the rotate command. It never fails the job.
 - The plan job adds the resources edited outside config (`bivrotha drift`) to the job summary; the README recommends `on-drift: fail`. The default stays `overwrite`.
 - `fail-on-warnings` input: passes `--fail-on-warnings` to `plan` and `apply`, so an audience that names something matching nothing fails the check.
 - `mode: schema-check` runs `bivrotha schema review`: one sticky pull request comment (`<!-- bivrotha-schema-review -->`) with the verdict, changed events and fields, call sites from the new `src` input and, with `org` and `token`, the audiences, journeys, destinations and other objects that read a changed field. Output `review-markdown`. Still exits 1 on a breaking change without a major bump.

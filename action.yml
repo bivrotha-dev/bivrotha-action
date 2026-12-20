@@ -128,6 +128,16 @@ runs:
         printf '%s\n' "$([ "$IN_ADOPT_WRITE" = "true" ] && [ "$drift" = adopt ] && echo --write)" > "$RUNNER_TEMP/bivrotha-write"
         printf '%s\n' "${args[@]}" > "$RUNNER_TEMP/bivrotha-args"
 
+    # OP-31: warns (never fails) when the stored token expires within 14 days; nothing to read with oidc.
+    - id: token-expiry
+      if: inputs.oidc != 'true' && inputs.token != ''
+      continue-on-error: true
+      shell: bash
+      env:
+        BIVROTHA_API_URL: ${{ inputs.api-url }}
+        BIVROTHA_TOKEN: ${{ inputs.token }}
+      run: node "$GITHUB_ACTION_PATH/token-expiry.mjs"
+
     - id: plan
       if: inputs.mode != 'schema-check'
       shell: bash
