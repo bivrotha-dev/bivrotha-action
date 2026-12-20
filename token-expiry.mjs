@@ -47,7 +47,10 @@ export async function main(env = process.env, f = fetch, out = console.log) {
   if (!line) return 0;
   out(line);
   if (env.GITHUB_STEP_SUMMARY)
-    appendFileSync(env.GITHUB_STEP_SUMMARY, `\n${line.replace(/^::\w+ title=[^:]*::/, "**Token expiry:** ")}\n`);
+    appendFileSync(
+      env.GITHUB_STEP_SUMMARY,
+      `\n${line.replace(/^::\w+ title=[^:]*::/, "**Token expiry:** ")}\n`,
+    );
   return 0;
 }
 
