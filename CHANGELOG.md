@@ -2,7 +2,7 @@
 
 All notable changes to this SDK. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [semver](https://semver.org/) (see STABILITY.md).
 
-## [Unreleased]
+## [0.5.0] - 2026-12-22
 
 ### Added
 
@@ -23,3 +23,7 @@ All notable changes to this SDK. Format: [Keep a Changelog](https://keepachangel
 ### Fixed
 
 - The approval comment names exit code 7, the code `apply` returns when a plan needs approval.
+
+### Migration
+
+- No change required: a secret named `BIVROTHA_API_TOKEN` keeps working. The examples now use `BIVROTHA_TOKEN`, and the action runs `bivrotha`, not `net`.
