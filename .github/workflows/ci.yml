@@ -1,0 +1,90 @@
+name: ci
+on:
+  push: { branches: [main, "ci/**"], tags: ["v*"] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: actionlint
+        run: |
+          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
+          ./actionlint -color examples/*.yml
+          python3 -c "import yaml,sys; d=yaml.safe_load(open('action.yml')); assert d['runs']['using']=='composite'; print('action.yml ok')"
+      - name: no inputs or event data inside a run block (they must go through env)
+        # Same program as tools/action-run-guard.awk in the monorepo.
+        run: |
+          awk 'FNR==1{r=0} /\$\{\{ *(inputs|github\.event)\./{if(r||$0~/^ *(- )?run: *[^|> ]/){print FILENAME":"FNR": "$0;bad=1}} {if(r&&$0~/[^ ]/){match($0,/^ */);if(RLENGTH<=ind)r=0} if($0~/^ *(- )?run: *[|>]/){match($0,/[^ ]/);ind=RSTART-1;r=1}} END{exit bad}' action.yml examples/*.yml
+  schema-review:
+    # Dry run of mode schema-check: the review of a removed field is one comment with the marker, the
+    # removed field, the call site and the verdict, and the command fails; action.yml posts it.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: the comment marker is the one the action looks for
+        run: grep -q '<!-- bivrotha-schema-review -->' action.yml
+      # A pre-release run (ci/** branch) tests the CLI of the same pre-release, which has `schema review`
+      # before the published @latest does; every other run uses the published CLI.
+      - if: startsWith(github.ref_name, 'ci/')
+        uses: actions/checkout@v4
+        with:
+          {
+            repository: bivrotha-dev/bivrotha-cli,
+            ref: "${{ github.ref_name }}",
+            path: cli-prerelease,
+          }
+      - if: startsWith(github.ref_name, 'ci/')
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: startsWith(github.ref_name, 'ci/')
+        # The CLI's own type check is its mirror's job; here only the emitted JS is needed.
+        run: cd cli-prerelease && npm install --ignore-scripts --no-audit --no-fund && { npm run build || true; } && test -f dist/bin.js
+      - name: schema review of a removed field
+        env:
+          {
+            BV: "${{ startsWith(github.ref_name, 'ci/') && format('node {0}/cli-prerelease/dist/bin.js', github.workspace) || 'npx -y -p @bivrotha/cli@latest bivrotha' }}",
+          }
+        run: |
+          set +e -uo pipefail  # the review exits 1 on a breaking change: that is the code under test
+          mkdir -p "$RUNNER_TEMP/dry/base" "$RUNNER_TEMP/dry/head" "$RUNNER_TEMP/dry/src"
+          cd "$RUNNER_TEMP/dry"
+          echo '{"type":"object","title":"purchase","x-version":"1.0.0","properties":{"id":{"type":"string"},"currency":{"type":"string"}}}' > base/purchase.schema.json
+          echo '{"type":"object","title":"purchase","x-version":"1.0.0","properties":{"id":{"type":"string"}}}' > head/purchase.schema.json
+          printf 'import { track } from "x";\n\ntrack("purchase", { id: "1" });\n' > src/checkout.ts
+          $BV schema review base head --src src > review.md
+          code=$?
+          echo "exit code $code"
+          cat review.md
+          test "$code" = 1
+          test "$(head -n1 review.md)" = '<!-- bivrotha-schema-review -->'
+          grep -q 'Tracking plan review: breaking' review.md
+          grep -q 'removed `currency`' review.md
+          grep -q 'checkout.ts:3' review.md
+          grep -q 'Failing rule' review.md
+  release:
+    # Moves the major tag (v1) to the release so `uses: bivrotha-dev/bivrotha-action@v1` follows it.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: lint
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - name: CHANGELOG has an entry for the tag, with its migration and deprecation notes
+        run: |
+          node .github/promote.mjs guard "${GITHUB_REF_NAME#v}"
+          node .github/promote.mjs notes "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/notes.md"
+        env: { BREAKING_ACK: "${{ vars.BREAKING_ACK }}" }
+      - run: |
+          major="${GITHUB_REF_NAME%%.*}"
+          git tag -f "$major" && git push -f origin "$major"
+          gh release create "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+        env: { GH_TOKEN: "${{ github.token }}" }
+  package-links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node .github/check-links.mjs --package .
