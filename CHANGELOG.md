@@ -4,6 +4,8 @@ All notable changes to this SDK. Format: [Keep a Changelog](https://keepachangel
 
 ## [0.5.0] - 2026-12-22
 
+The deprecation-notice period and the release-candidate week were waived for this pre-1.0 release; see Migration.
+
 ### Added
 
 - A `token-expiry` step runs before plan and apply (skipped with `oidc` or an empty `token`): it warns, as an annotation, when the token in `BIVROTHA_TOKEN` expires within 14 days and names the rotate command. It never fails the job.
