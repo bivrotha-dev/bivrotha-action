@@ -17,7 +17,7 @@ inputs:
     description: Bivrotha app URL.
     default: https://app.bivrotha.com
   org:
-    description: Organization id (uuid). Required for plan, apply and auto; with mode schema-check it adds the audiences, journeys, destinations and other objects that read a changed field to the comment.
+    description: Organization id (uuid). Required for plan, apply and auto; with mode schema-check it adds the audiences, destinations and other objects that read a changed field to the comment.
     default: ""
   token:
     description: API token (a personal access token of a service user). Pass a secret, e.g. secrets.BIVROTHA_TOKEN. Required for plan, apply and auto unless oidc is true; optional with mode schema-check.
